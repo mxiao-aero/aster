@@ -20,7 +20,8 @@ function group(name,rows){
 group('Fuselage',[
  ['length','Body length',6.6,5.9,7.4,.05,'m'],['width','Body width',.83,.72,.98,.01,'m'],
  ['height','Body depth',.82,.72,1,.01,'m'],['full','Sidewall fullness',2.35,1.9,3,.05,'','Superellipse exponent. A value of 2 gives an elliptical section.'],
- ['nose','Nose fullness',1,.75,1.22,.01,'×'],['rise','Aft rise',.105,.04,.17,.005,'m']]);
+ ['nose','Nose fullness',1,.75,1.22,.01,'×'],['rise','Aft rise',.105,.04,.17,.005,'m'],
+ ['noseBlunt','Nose tip bluntness',1,0,1,.01,'','1 = rounded tip (baseline). 0 = the body closes to a point; the first 11% of the length becomes an ogive.']]);
 group('Body section',[
  ['bodyStyle','Section style',0,0,1,1,'','0 = round superellipse (baseline). 1 = chined: upper and lower lobes meet at a sharp side chine.'],
  ['chineZ','Chine height',-.2,-.4,.4,.01,'× depth','Chine height above the section centre, as a fraction of the half-depth.'],
@@ -42,7 +43,8 @@ group('Wing fairing',[
  ['blendSpan','Runout beyond body',.50,.29,.84,.01,'m','Span to the first full airfoil from the maximum body half-width.'],
  ['filletFwd','Leading-edge extension',.18,.06,.31,.005,'m'],['filletAft','Trailing-edge extension',.115,.035,.21,.005,'m'],
  ['blendUp','Upper shoulder',31,25,38,.5,'°'],['blendDown','Lower shoulder',25,20,34,.5,'°'],
- ['blendBias','Blend fullness',.53,.32,.76,.01,'','Tangent-handle bias of the fairing section.']]);
+ ['blendBias','Blend fullness',.53,.32,.76,.01,'','Tangent-handle bias of the fairing section.'],
+ ['planFillet','Planform fillet',1,0,1,.01,'','1 = curved leading- and trailing-edge fillets in planform (baseline). 0 = both edges run straight into the body; the fairing only blends over and under.']]);
 group('V-tail',[
  ['tailBlend','Tail root runout',.255,.17,.39,.005,'m'],['tailLead','Tail leading blend',.105,.05,.18,.005,'m'],['tailLen','Panel length',1.27,1.03,1.62,.01,'m'],['cant','V angle above level',43,30,60,1,'°'],
  ['tailSweep','Panel sweep',28,14,39,.5,'°'],['tailTaper','Panel taper',.37,.23,.54,.01,''],
@@ -56,7 +58,11 @@ group('Dorsal inlet',[
  ['soft','Bend tangent',1.45,.6,2,.025,'×'],['gap','Diverter gap',.055,.035,.095,.005,'m'],
  ['bend','Bend station',49,34,65,1,'% bend','Relative to the curved interval between straight portions.'],
  ['drop','Bend height',.29,.16,.43,.005,'m','Height of the duct centre at the intermediate station.'],
- ['neck','Mid-section area scale',.88,.72,1.14,.01,'×'],['offset','Lateral offset',0,-.09,.09,.005,'m']]);
+ ['neck','Mid-section area scale',.88,.72,1.14,.01,'×'],['offset','Lateral offset',0,-.09,.09,.005,'m'],
+ ['divSweep','Diverter wedge angle',0,0,35,.5,'°','Plan half-angle of the boundary-layer diverter under the lip. 0 = flat shelf (baseline); larger values form a forward-pointing wedge that spills the boundary layer sideways.'],
+ ['divRound','Wedge nose rounding',.35,0,1,.01,'','Rounding of the wedge apex. 0 = sharp V.'],
+ ['cheekFull','Cheek blend fullness',1.7,.8,3,.05,'','How quickly the fairing cheeks turn from the body into the inlet walls. Higher = fuller shoulder, lower = longer, softer blend.'],
+ ['cheekBulge','Cheek bulge',1,.5,2,.05,'×','Scale of the outward and upward crown on the fairing cheeks.']]);
 group('Engine envelope',[
  ['engineX','Engine face',66,61,72,.25,'% L'],['engineZ','Vertical position',.06,-.015,.14,.005,'m'],
  ['engineD','Case diameter',.365,.28,.45,.005,'m'],['engineL','Case length',1.02,.75,1.26,.01,'m']]);
@@ -330,7 +336,7 @@ function master(input){
  const p=params(input),L=p.length,R=p.width/2,H=p.height/2,B=p.span/2,C=L*p.chord/100,X=L*p.root/100;
  const profile=[[0,.055],[.006,.145],[.018,.254],[.05,.438],[.11,.655],[.20,.841],[.31,.947],[.46,1],[.55,.99],[.65,.92],[.73,.82],[.81,.713],[.9,.55],[.965,.39],[1,.328]];
  function section(x){
-  const t=x/L,r=interp(profile,t)*(1+(p.nose-1)*Math.sin(PI*clamp(t/.32,0,1))**2),
+  const t=x/L,r=interp(profile,t)*(1+(p.nose-1)*Math.sin(PI*clamp(t/.32,0,1))**2)*mix(max(.015,clamp(t/.11,0,1)**.62),1,p.noseBlunt),
   z=p.rise*sig((t-.53)/.45)-.022*(1-sig(t/.27)),e=2/(2+(p.full-2)*sig(t/.22)*sig((1-t)/.28));
   const taper=sig(t/.22)*sig((1-t)/.28),ramp=sig(t/max(.005,p.chineRun/100));
   return {y:R*r,z,h:H*r*(1-.11*Math.sin(PI*clamp(t/.38,0,1))+.035*sig((t-.54)/.22)),e,
@@ -447,9 +453,12 @@ function outer(m){
  // Wing/body guide rails on the crown, shoulder, flank and keel. Keep
  // enough body station spacing when the user requests a very long extension.
  const guide=xs.slice();
- let left=X-p.filletFwd-p.blendSpan*Math.tan(p.sweep*rad);
- const teSlope=Math.tan(p.sweep*rad)-(1-p.taper)*m.C/(B-m.W);
- let right=min(.738*L,X+m.C+p.filletAft-p.blendSpan*min(.0,teSlope));
+ const pf=p.planFillet,tanLE=Math.tan(p.sweep*rad);
+ const teSlope=tanLE-(1-p.taper)*m.C/(B-m.W);
+ // Straight-in limit: extend the leading and trailing edges inboard until they meet the body side.
+ const meet=(x0,slope)=>{let x=x0;for(let n=0;n<4;n++)x=x0-(m.W-m.section(x).y)*slope;return x};
+ let left=mix(meet(X,tanLE),X-p.filletFwd-p.blendSpan*tanLE,pf);
+ let right=min(.738*L,mix(meet(X+m.C,teSlope),X+m.C+p.filletAft-p.blendSpan*min(.0,teSlope),pf));
  for(let j=6;j<9;j++)guide[j]=mix(xs[5],left,(j-5)/4);
  for(let j=9;j<=17;j++)guide[j]=mix(left,right,(xs[j]-X)/m.C);
  for(let j=18;j<21;j++)guide[j]=mix(right,xs[21],(j-17)/4);
@@ -459,7 +468,7 @@ function outer(m){
   const angle=(15*h+(h<6?-1:1)*(side-15)*[0,1,.61,.34,0][min(4,offset)]*a)*rad;
   let xx=mix(mix(crown[j],x,sig((h-2)/3)),guide[j],b);
   // Rounded approach to the apex of each body-side leading-edge trace.
-  if(j>=8&&j<=12)xx-=(0.068+.45*p.filletFwd)*[.38,1,.55,.22,0][j-8]*[1,.12,0][min(2,offset)];
+  if(j>=8&&j<=12)xx-=pf*(0.068+.45*p.filletFwd)*[.38,1,.55,.22,0][j-8]*[1,.12,0][min(2,offset)];
   if(j>=20&&j<=23)xx-=0.08*[.14,1,.56,.16][j-20]*[1,.10,0][min(2,abs(h-3))];
   return hull(xx,angle,i>N/2?-1:1);
  })));
@@ -514,6 +523,8 @@ function outer(m){
     let v=sub(delta[k],root[k]),pull=tail?p.tailBlend*.338:(.20+.34*p.blendBias)*p.blendSpan;
     pull=mix(pull,(tail?.64*p.tailBlend:(.58+.125*p.blendBias)*p.blendSpan),near);
     let a=add(root[k],mul(v,-pull/(tail?p.tailLen:B-m.W)/.04));
+    // Without a planform fillet the leading- and trailing-edge rails are straight lines.
+    if(!tail&&pf<1&&(k===0||k===10))q=lerp(lerp(pt,a,1/3),q,pf);
     return [pt,q,a,root[k]];
    });
    for(const w of [.155,.34,.53,.715,.875]){
@@ -558,9 +569,9 @@ function outer(m){
      a[0]=mix(a[0],mix(v[0],rim[k][0],t<.25?0:t===.30?.17:t),w);
      if(d>=1&&d<=6){
       let h0=v[2];
-      let goal=mix(h0,rim[k][2],t)+.02*sin(PI*t);
+      let goal=mix(h0,rim[k][2],t)+.02*p.cheekBulge*sin(PI*t);
       let wall=mix(h0,rim[k][2],v0);
-      a[2]=mix(goal,wall,Math.pow(1-(d-1)/5,1.7));
+      a[2]=mix(goal,wall,Math.pow(1-(d-1)/5,p.cheekFull));
       a[1]=mix(v[1],rim[k][1],t)+.009*u*sin(PI*t);
      }
    }
@@ -572,9 +583,9 @@ function outer(m){
    }
    if(k>4){
     const f=sig((d-1)/2),g=sin(PI*t)*sig((t-.19)/.55);
-    a[1]+=.082*u*sig((d+.35)/1.95)*g;
+    a[1]+=.082*p.cheekBulge*u*sig((d+.35)/1.95)*g;
     a[1]+=(u<0?-1:1)*(p.shroud+max(0,p.lipW-.45)*.46)*sin(PI*t)*sig((d+.3)/1.6)*sig(abs(u)*4);
-    a[2]+=.067*h*f*g;
+    a[2]+=.067*p.cheekBulge*h*f*g;
    }
    if(k>4&&d>=1){
     // The exposed cheeks may grow with a wider mouth. The explicit
@@ -582,6 +593,14 @@ function outer(m){
     a[1]+=u*sig((d+.5)/2.5)*(.009+abs(p.offset)*.55)*sin(t*PI);
    }
    a[0]+=m.rx*t**5;
+   if(p.divSweep>0){
+    // Boundary-layer diverter wedge: the floor under the lip is swept back
+    // from a forward apex on the centreline. The offset fades into the cheeks
+    // and vanishes at the lip, so the mouth itself is unchanged.
+    const rr=.5*p.divRound,uu=k<=4?u:Math.sign(u||1),fade=k<=4?1:max(0,1-d/3);
+    const wedge=p.lipW*.5*Math.tan(p.divSweep*rad)*(sqrt(uu*uu+rr*rr)-rr)/(sqrt(1+rr*rr)-rr);
+    a[0]+=(wedge-.4*p.lipW*.5*Math.tan(p.divSweep*rad))*fade*sin(PI*min(1,t/.954))**.6;
+   }
    return a;
   }),'Dorsal / Fairing');
  }

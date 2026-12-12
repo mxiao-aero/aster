@@ -1,0 +1,11 @@
+{
+  "format": "aster-1",
+  "parameters": {
+    "bodyStyle": 1,
+    "noseBlunt": 0,
+    "chineRun": 4,
+    "planFillet": 0,
+    "divSweep": 30,
+    "divRound": 0.35
+  }
+}

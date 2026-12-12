@@ -53,13 +53,13 @@ The footer shows live span, length, wing area, aspect ratio and fuel tank volume
 
 | Group | Parameters |
 | --- | --- |
-| Fuselage | Body length, width, depth, sidewall fullness (superellipse exponent), nose fullness, aft rise |
+| Fuselage | Body length, width, depth, sidewall fullness (superellipse exponent), nose fullness, aft rise, nose tip bluntness |
 | Body section | Section style (0 round, 1 chined), chine height, upper and lower sidewall angles, crown and keel fullness, nose chine run |
 | Main wing | Span, root LE station, root chord, taper, LE sweep, dihedral, tip twist, flap chord, flap/aileron break, aileron chord |
 | Airfoils | Root and tip thickness, camber and camber station (NACA 4-digit, CST, or NACA 6-series families) |
-| Wing fairing | Runout beyond body, LE and TE extensions, upper and lower shoulder angles, blend fullness |
+| Wing fairing | Runout beyond body, LE and TE extensions, upper and lower shoulder angles, blend fullness, planform fillet |
 | V-tail | Root runout, leading blend, panel length, V angle, sweep, taper, ruddervator chord |
-| Dorsal inlet | Lip station, mouth width and height, lip shape and rounding, entry run, S-duct bend station and height, diverter gap, mid-section area, lateral offset |
+| Dorsal inlet | Lip station, mouth width and height, lip shape and rounding, entry run, S-duct bend station and height, diverter gap, mid-section area, lateral offset, diverter wedge angle and nose rounding, cheek blend fullness and bulge |
 | Engine envelope | Engine face station, vertical position, case diameter and length |
 | Landing gear | Extension pose, nose and main pivot stations, track, ground offset, tyre diameter, bay allowance |
 | Science bay | Rack centre, length, width, height and height offset |
@@ -79,7 +79,16 @@ Set **Section style** to `1` (Design tab, *Body section*) to switch from the rou
 
 The chine sits on the body's 90° control line, which is the line the wing root trace attaches to. So the chine runs from the nose into the wing leading edge, comes out of the trailing edge, and continues straight aft to the outlet. In the control net it is a tagged crease: along it the surface follows the cubic B-spline of the chine points alone, so both sides share one edge curve (still watertight) but not a tangent plane. Frames, the structural idealization and the equipment-to-body clearance check all follow the chined section. The baseline (style `0`) is unchanged.
 
-`examples/chined.json` is a ready-made chined design.
+`examples/chined.json` is a ready-made chined design. `examples/chined-clean.json` adds a pointed nose, straight-in wing edges and a wedge diverter.
+
+### Nose, wing-root planform and diverter
+
+- **Nose tip bluntness** (`noseBlunt`): 1 keeps the rounded baseline tip. 0 closes the body to a point by turning the first 11% of the length into an ogive. With a chined body, lower the **Nose chine run** too if you want the chine sharp right to the tip.
+- **Planform fillet** (`planFillet`): 1 keeps the curved leading- and trailing-edge fillets seen from above. 0 extends both edges in a straight line until they meet the body side, so the fairing only blends over and under the wing, not forward and aft.
+- **Diverter wedge angle** (`divSweep`, 0 to 35°) and **wedge nose rounding** (`divRound`): 0° is the original flat shelf under the lip. Larger angles turn the diverter face below the lip into a forward-pointing wedge, apex on the centreline behind the lip, which spills the boundary layer sideways. Above about 35° the fairing net folds, so the range stops there.
+- **Cheek blend fullness** (`cheekFull`) and **cheek bulge** (`cheekBulge`) shape how the dorsal fairing cheeks turn from the body into the inlet walls.
+
+All of these default to the baseline values, so existing designs are unchanged.
 
 ### Packaging checks
 
