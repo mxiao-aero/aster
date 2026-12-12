@@ -191,6 +191,7 @@ source/
   live.html             Minimal live-preview page (see below)
 assets/                 Concept reference images embedded by the build
 examples/               Sample input files for the CLI
+AGENTS.md               Notes for agents and contributors changing the code
 ```
 
 ### Build notes
