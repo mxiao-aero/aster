@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aster — Research UAV configurator</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg width="34" height="29" viewBox="0 0 40 32" fill="none" aria-hidden="true"><path d="M1 29 20 2 39 29 20 19Z" fill="#82dbcf"/><path d="m13 29 7-7 7 7-7-2Z" fill="#ff8150"/></svg>Aster</div>
+ <div class="descriptor">Research UAV</div><div class="sep"></div><span id="status">Baseline</span>
+ <div class="grow"></div>
+ <button id="undo" title="Undo (⌘ Z)" aria-label="Undo" data-i="undo"></button><button id="redo" title="Redo (⌘ ⇧ Z)" aria-label="Redo" data-i="redo"></button>
+ <button id="reset" title="Return to the baseline geometry" data-i="reset"><span>Reset</span></button>
+ <div class="sep"></div>
+ <button id="open" data-i="open" title="Load a saved JSON design"><span>Open</span></button><input type="file" id="file" accept=".json,application/json" hidden>
+ <button id="save" data-i="save" title="Save the current parameters as JSON"><span>Save</span></button>
+ <button class="primary" id="export" data-i="export">Export<span>STEP</span></button>
+</header>
+<main>
+ <section id="stage">
+  <canvas id="floor" aria-hidden="true"></canvas>
+  <canvas id="canvas" aria-label="Orbitable 3D model"></canvas>
+  <canvas id="overlay" aria-hidden="true"></canvas>
+  <div class="toptools">
+   <div id="modes" class="seg">
+    <button data-mode="0" class="active" data-i="box" title="Show exterior">Exterior</button>
+    <button data-mode="1" data-i="layers" title="Show internals">Packaging</button>
+    <button data-mode="2" data-i="split" title="Longitudinal cutaway">Section</button><button data-mode="3" title="Airframe structure">Structure</button>
+   </div>
+   <div class="seg"><button id="wire" title="Patch edges" aria-label="Patch edges" data-i="mesh"></button><button id="zebra" data-i="bands" title="Zebra reflection lines" aria-label="Zebra reflection lines"></button>
+    <button id="ref" data-i="image" title="Compare reference images" aria-label="Compare reference images"></button></div>
+  </div>
+  <div id="layers"></div><div id="selection" hidden></div>
+  <div id="bottom">
+   <div id="views" class="seg">
+    <button id="iso" data-view="-38,23" title="Default view">3D</button><button data-view="0,90">Top</button><button data-view="0,0">Side</button><button data-view="-90,0">Front</button><button id="fit" data-i="fit" title="Fit to screen" aria-label="Fit to screen"></button>
+   </div>
+  </div>
+  <div id="hint">Drag to orbit　 ·　 Scroll to zoom　 ·　 Shift-drag to pan</div>
+  <div id="toast" role="status"></div>
+ </section>
+ <aside>
+   <div class="tabbar"><button data-tab="shape" class="active">Design</button><button data-tab="checks">Checks <b id="notices"></b></button><button data-tab="report">Study</button></div>
+   <div id="editor"></div>
+   <div id="foot"><button id="quality" data-i="check">Inspect outer loft</button><span id="partcount"></span></div>
+ </aside>
+</main>
+<footer id="stats"></footer>
+<dialog id="modal"><div class="dialogtop"><h2 id="modalTitle"></h2><button id="close" data-i="close" aria-label="Close"></button></div><div id="modalBody"></div></dialog>
+<script>/*CODE*/</script>
+</body></html>

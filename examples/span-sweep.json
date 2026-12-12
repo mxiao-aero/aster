@@ -1,0 +1,9 @@
+{
+  "base": { "length": 6.6, "sweep": 19 },
+  "cases": [
+    { "span": 8.4 },
+    { "span": 9.4 },
+    { "span": 10.4 },
+    { "span": 11.4, "taper": 0.25 }
+  ]
+}

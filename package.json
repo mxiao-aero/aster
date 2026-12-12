@@ -1,0 +1,15 @@
+{
+  "name": "aster",
+  "version": "1.0.0",
+  "description": "Parametric configurator for a small jet-powered research UAV: lofted 3D airframe, packaging checks, STEP and FE exports.",
+  "private": true,
+  "main": "study.cjs",
+  "bin": { "aster-study": "study.cjs" },
+  "scripts": {
+    "build": "node source/bundle.cjs",
+    "build:live": "node source/bundle.cjs --live",
+    "study": "node study.cjs",
+    "schema": "node study.cjs --schema"
+  },
+  "engines": { "node": ">=18" }
+}

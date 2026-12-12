@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>Aster • Live preview</title><style>
+*{box-sizing:border-box}body{font:14px system-ui;color:#153248;margin:0;background:radial-gradient(#fafcfd,#dbe3e9)}canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:grab}nav,footer{position:fixed;display:flex;align-items:center;gap:10px;left:3%;right:3%;top:4%}strong{font-size:21px;margin-right:auto}button{border:1px solid #c5d2db;background:#ffffffd0;border-radius:8px;color:inherit;padding:10px 15px;font:inherit;cursor:pointer}button:hover{background:#ddfaf5}footer{top:auto;bottom:4%;font-size:13px}em{font-style:normal;color:#007d79;margin-left:auto}</style>
+<canvas></canvas><nav><strong>Aster　/　Research UAV</strong><button onclick="r.mode(0);r.view()">Exterior</button><button onclick="r.mode(1)">Packaging</button><button onclick="r.mode(2)">Section</button><button onclick="r.view()">Fit</button></nav><footer>Drag to orbit　 ·　 Scroll to zoom　 ·　 Shift-drag to pan <em>●　Live preview</em></footer>
+<script src="model.js"></script><script src="view.js"></script><script>
+window.onerror=(m)=>document.querySelector('footer').textContent=m;
+const r=Viewer(document.querySelector('canvas'));r.load(Aster.build());
+</script>
+<script>setInterval(async()=>{try{if(+(await (await fetch('/version')).text()))location.replace('/')}catch{}},3000)</script>
