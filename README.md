@@ -87,7 +87,7 @@ node study.cjs [--input file.json|-] [--out directory] [--step] [--assembly]
 | `--step` | Write `exterior.step` (outer skin). |
 | `--assembly` | Write `assembly.step` (skin plus all internal bodies). |
 | `--internals` | Write `internals.step` (internal bodies only). |
-| `--fea` | Write the structural idealization as `structure.json`, `structure.vtk` (ParaView) and `structure.bdf` (Nastran bulk data, geometry only). |
+| `--fea` | Write the structural idealization as `structure.json`, `structure.vtk` (ParaView) and `structure.bdf` (Nastran bulk data include, geometry only; see below). |
 | `--samples <n>` | Surface inspection sampling density per patch, 3 to 15 (default 5). |
 | `--quick` | Skip the surface inspection. Faster, but volume/area are null and STEP export is disabled. |
 | `--schema` | Print the parameter schema and supported airfoil families. |
@@ -130,6 +130,12 @@ Batch runs put each case in `case-001/`, `case-002/` ... and write a `summary.cs
 ### Key metrics
 
 `reference_area_m2`, `aspect_ratio`, `span_m`, `body_length_m`, `external_volume_m3`, `outer_area_m2`, `tank_envelopes_l`, `science_rack_l`, `route_length_m`, `mouth_ratio`, `bodies`, `faces`, `nodes`, `lines`, `panels`, `geometry_pass`, `layout_pass`, `min_layout_margin_m`.
+
+### About the Nastran / VTK export
+
+`structure.bdf` is a coarse stick-and-panel skeleton of the primary structure, **not a runnable deck and not a converged FE mesh**. For the baseline design it holds about 650 `GRID` nodes, 1,080 `CBAR` beams (spar caps, ribs, frame members) and 560 `CQUAD4` panels (spar, rib and skin webs), in SI units, free field.
+
+It contains no `MAT`, `PBAR`/`PSHELL` (property IDs are placeholders), `SPC`, loads or solution sequence. To use it, `INCLUDE` it in your own deck and supply those yourself. It suits early load-path and first-cut stiffness studies. `structure.vtk` is the same model for viewing in ParaView.
 
 ### Use from your own Node code
 
