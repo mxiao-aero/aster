@@ -160,7 +160,7 @@ group('Wing fairing',[
  ['filletFwd','Leading-edge extension',.18,.06,.31,.005,'m'],['filletAft','Trailing-edge extension',.115,.035,.21,.005,'m'],
  ['blendUp','Upper shoulder',31,25,38,.5,'°'],['blendDown','Lower shoulder',25,20,34,.5,'°'],
  ['blendBias','Blend fullness',.53,.32,.76,.01,'','Tangent-handle bias of the fairing section.'],
- ['planFillet','Planform fillet',1,0,1,.01,'','1 = curved leading- and trailing-edge fillets in planform (baseline). 0 = both edges run straight into the body; the fairing only blends over and under.']]);
+ ['planFillet','Planform fillet',0,0,1,.01,'','0 = wing and V-tail leading and trailing edges run straight into the body; the fairing only blends over and under. 1 = the original curved planform fillets.']]);
 group('V-tail',[
  ['tailBlend','Tail root runout',.255,.17,.39,.005,'m'],['tailLead','Tail leading blend',.105,.05,.18,.005,'m'],['tailLen','Panel length',1.27,1.03,1.62,.01,'m'],['cant','V angle above level',43,30,60,1,'°'],
  ['tailSweep','Panel sweep',28,14,39,.5,'°'],['tailTaper','Panel taper',.37,.23,.54,.01,''],
@@ -578,6 +578,12 @@ function outer(m){
  for(let j=6;j<9;j++)guide[j]=mix(xs[5],left,(j-5)/4);
  for(let j=9;j<=17;j++)guide[j]=mix(left,right,(xs[j]-X)/m.C);
  for(let j=18;j<21;j++)guide[j]=mix(right,xs[21],(j-17)/4);
+ // V-tail: the same straight-in law, measured along the canted panel span.
+ const t0=m.plan(0,true),t1=m.plan(1,true),tLen=p.tailLen;
+ const tLE=t0.le-p.tailBlend*(t1.le-t0.le)/tLen;
+ const tTE=min(.975*L,t0.le+t0.chord-p.tailBlend*((t1.le+t1.chord)-(t0.le+t0.chord))/tLen);
+ const chordAt=[0,.046,.145,.29,.47,.65,.81,.935,1];
+ const tguide=xs.map((x,j)=>j>=tailStart&&j<tailStart+9?mix(tLE,tTE,chordAt[j-tailStart]):x);
  const grid=xs.map((x,j)=>c.ring(seq(N,i=>{
   const h=min(i,N-i),side=h<=6?p.blendUp:p.blendDown,offset=abs(h-6);
   const a=sig((j-5)/4)*sig((21-j)/4),b=sig((h-2)/3)*sig((10-h)/3);
@@ -585,7 +591,8 @@ function outer(m){
   let xx=mix(mix(crown[j],x,sig((h-2)/3)),guide[j],b);
   // Rounded approach to the apex of each body-side leading-edge trace.
   if(j>=8&&j<=12)xx-=pf*(0.068+.45*p.filletFwd)*[.38,1,.55,.22,0][j-8]*[1,.12,0][min(2,offset)];
-  if(j>=20&&j<=23)xx-=0.08*[.14,1,.56,.16][j-20]*[1,.10,0][min(2,abs(h-3))];
+  if(j>=tailStart&&j<tailStart+9)xx=mix(xx,tguide[j],(1-pf)*[1,.6,.15,0][min(3,abs(h-3))]);
+  if(j>=20&&j<=23)xx-=pf*0.08*[.14,1,.56,.16][j-20]*[1,.10,0][min(2,abs(h-3))];
   return hull(xx,angle,i>N/2?-1:1);
  })));
  const at=(i,j)=>grid[i][wrap(j,N)];
@@ -640,7 +647,7 @@ function outer(m){
     pull=mix(pull,(tail?.64*p.tailBlend:(.58+.125*p.blendBias)*p.blendSpan),near);
     let a=add(root[k],mul(v,-pull/(tail?p.tailLen:B-m.W)/.04));
     // Without a planform fillet the leading- and trailing-edge rails are straight lines.
-    if(!tail&&pf<1&&(k===0||k===10))q=lerp(lerp(pt,a,1/3),q,pf);
+    if(pf<1&&(k===0||k===10))q=lerp(lerp(pt,a,1/3),q,pf);
     return [pt,q,a,root[k]];
    });
    for(const w of [.155,.34,.53,.715,.875]){

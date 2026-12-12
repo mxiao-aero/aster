@@ -84,11 +84,11 @@ The chine sits on the body's 90° control line, which is the line the wing root 
 ### Nose, wing-root planform and diverter
 
 - **Nose tip bluntness** (`noseBlunt`): 1 keeps the rounded baseline tip. 0 closes the body to a point by turning the first 11% of the length into an ogive. With a chined body, lower the **Nose chine run** too if you want the chine sharp right to the tip.
-- **Planform fillet** (`planFillet`): 1 keeps the curved leading- and trailing-edge fillets seen from above. 0 extends both edges in a straight line until they meet the body side, so the fairing only blends over and under the wing, not forward and aft.
+- **Planform fillet** (`planFillet`, default 0): seen from above, the wing and V-tail leading and trailing edges run in a straight line until they meet the body side, so the fairing only blends over and under each surface, not forward and aft. 1 restores the original curved fillets.
 - **Diverter wedge angle** (`divSweep`, 0 to 35°) and **wedge nose rounding** (`divRound`): 0° is the original flat shelf under the lip. Larger angles turn the diverter face below the lip into a forward-pointing wedge, apex on the centreline behind the lip, which spills the boundary layer sideways. Above about 35° the fairing net folds, so the range stops there.
 - **Cheek blend fullness** (`cheekFull`) and **cheek bulge** (`cheekBulge`) shape how the dorsal fairing cheeks turn from the body into the inlet walls.
 
-All of these default to the baseline values, so existing designs are unchanged.
+All of these except the planform fillet default to the original geometry. To reproduce the original airframe exactly, set `planFillet` to 1.
 
 ### Packaging checks
 
