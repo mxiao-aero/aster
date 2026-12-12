@@ -54,6 +54,7 @@ The footer shows live span, length, wing area, aspect ratio and fuel tank volume
 | Group | Parameters |
 | --- | --- |
 | Fuselage | Body length, width, depth, sidewall fullness (superellipse exponent), nose fullness, aft rise |
+| Body section | Section style (0 round, 1 chined), chine height, upper and lower sidewall angles, crown and keel fullness, nose chine run |
 | Main wing | Span, root LE station, root chord, taper, LE sweep, dihedral, tip twist, flap chord, flap/aileron break, aileron chord |
 | Airfoils | Root and tip thickness, camber and camber station (NACA 4-digit, CST, or NACA 6-series families) |
 | Wing fairing | Runout beyond body, LE and TE extensions, upper and lower shoulder angles, blend fullness |
@@ -66,6 +67,19 @@ The footer shows live span, length, wing area, aspect ratio and fuel tank volume
 | Hinges & actuators | Flap, aileron and tail poses, actuator diameter and attachment points |
 
 Run `node study.cjs --schema` for the full list with IDs, units, defaults, bounds, step sizes and hints.
+
+### Chined fuselage option
+
+Set **Section style** to `1` (Design tab, *Body section*) to switch from the round superellipse body to a chined one. Each cross-section becomes two superellipse lobes, upper and lower, that meet at a sharp side chine:
+
+- **Chine height** places the chine above or below the section centre (fraction of half-depth).
+- **Upper / lower sidewall angle** set how far each sidewall leans inward from vertical at the chine. Each lobe is pinched near the chine by `w(u) = u(1 - u)`, so the sidewall starts at the requested angle while the crown and keel keep their full width.
+- **Crown / keel fullness** are the superellipse exponents of each lobe.
+- **Nose chine run** is the distance from the nose tip over which the sidewall angles grow from zero (tangent, no crease) to full, so the chine starts at the nose and sharpens as it comes aft.
+
+The chine sits on the body's 90° control line, which is the line the wing root trace attaches to. So the chine runs from the nose into the wing leading edge, comes out of the trailing edge, and continues straight aft to the outlet. In the control net it is a tagged crease: along it the surface follows the cubic B-spline of the chine points alone, so both sides share one edge curve (still watertight) but not a tangent plane. Frames, the structural idealization and the equipment-to-body clearance check all follow the chined section. The baseline (style `0`) is unchanged.
+
+`examples/chined.json` is a ready-made chined design.
 
 ### Packaging checks
 

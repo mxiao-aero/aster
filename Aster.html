@@ -137,6 +137,14 @@ group('Fuselage',[
  ['length','Body length',6.6,5.9,7.4,.05,'m'],['width','Body width',.83,.72,.98,.01,'m'],
  ['height','Body depth',.82,.72,1,.01,'m'],['full','Sidewall fullness',2.35,1.9,3,.05,'','Superellipse exponent. A value of 2 gives an elliptical section.'],
  ['nose','Nose fullness',1,.75,1.22,.01,'×'],['rise','Aft rise',.105,.04,.17,.005,'m']]);
+group('Body section',[
+ ['bodyStyle','Section style',0,0,1,1,'','0 = round superellipse (baseline). 1 = chined: upper and lower lobes meet at a sharp side chine.'],
+ ['chineZ','Chine height',-.2,-.4,.4,.01,'× depth','Chine height above the section centre, as a fraction of the half-depth.'],
+ ['upFlare','Upper sidewall angle',22,0,35,.5,'°','Inward lean of the upper sidewall at the chine, from vertical (tumblehome).'],
+ ['lowFlare','Lower sidewall angle',40,0,50,.5,'°','Inward lean of the lower sidewall at the chine, from vertical.'],
+ ['crownFull','Crown fullness',2.3,1.6,3.2,.05,'','Superellipse exponent of the upper lobe. 2 is elliptical; higher is boxier.'],
+ ['keelFull','Keel fullness',2.3,1.6,3.2,.05,'','Superellipse exponent of the lower lobe.'],
+ ['chineRun','Nose chine run',14,2,40,.5,'% L','Distance from the nose tip over which the chine grows from tangent to full sidewall angles.']]);
 group('Main wing',[
  ['span','Wingspan',9.4,7.8,11.6,.05,'m'],['root','Root leading edge',34,32,36,.5,'% L'],
  ['chord','Root chord',30,28,32,.5,'% L'],['taper','Tip / root chord',.21,.14,.36,.01,''],
@@ -210,7 +218,7 @@ function params(input={}){
 // On regular cells this is the uniform tensor cubic B-spline mask. Both incident
 // patches use the same edge controls. Irregular corners share a tangent plane.
 class Cage{
- constructor(name,kind,linear=false){this.name=name;this.kind=kind;this.linear=linear;this.v=[];this.f=[];this.names=[];this.tag=name}
+ constructor(name,kind,linear=false){this.name=name;this.kind=kind;this.linear=linear;this.v=[];this.f=[];this.names=[];this.tag=name;this.creases=[]}
  point(p){if(!p.every(Number.isFinite))throw Error('Invalid point '+this.name);this.v.push(p);return this.v.length-1}
  ring(coords){return coords.map(x=>this.point(x))}
  quad(a,b,c,d){this.f.push([a,b,c,d]);this.names.push(this.tag)}
@@ -275,9 +283,21 @@ class Cage{
    let t=lerp(lerp(v[a],v[b],1/3),lerp(v[d],v[c],1/3),1/3);inc[a].push(t);return t;
   }));
   const p=v.map((x,i)=>linear||!inc[i].length?x:mean(inc[i]));
+  // Sharp feature lines (e.g. a fuselage chine): each crease is a polyline of
+  // vertex ids. Along it the surface follows the uniform cubic B-spline of the
+  // crease points alone, so the two sides share the curve but not a tangent.
+  const sharp=new Set();
+  if(!linear)for(const line of this.creases){
+   for(let k=0;k+1<line.length;k++){const e=E(line[k],line[k+1]);if(e)sharp.add(e)}
+   for(let k=1;k+1<line.length;k++){
+    const i=line[k];if(around[i].length!==4||!E(line[k-1],i)||!E(i,line[k+1]))continue;
+    p[i]=add(mul(v[i],2/3),mul(add(v[line[k-1]],v[line[k+1]]),1/6));
+   }
+  }
   for(const e of edgeList){
    let cp=a=>linear?lerp(v[a],v[a===e.a?e.b:e.a],1/3):mean(e.uses.map(([k])=>inner[k][f[k].indexOf(a)]));
-   e.cp=[p[e.a],cp(e.a),cp(e.b),p[e.b]];
+   e.cp=sharp.has(e)?[p[e.a],lerp(v[e.a],v[e.b],1/3),lerp(v[e.a],v[e.b],2/3),p[e.b]]:[p[e.a],cp(e.a),cp(e.b),p[e.b]];
+   if(sharp.has(e))e.crease=true;
   }
   // Around an extraordinary point the first Fourier pair supplies a common
   // tangent plane. The incident derivatives form an affine image of a regular fan.
@@ -428,10 +448,21 @@ function master(input){
  function section(x){
   const t=x/L,r=interp(profile,t)*(1+(p.nose-1)*Math.sin(PI*clamp(t/.32,0,1))**2),
   z=p.rise*sig((t-.53)/.45)-.022*(1-sig(t/.27)),e=2/(2+(p.full-2)*sig(t/.22)*sig((1-t)/.28));
-  return {y:R*r,z,h:H*r*(1-.11*Math.sin(PI*clamp(t/.38,0,1))+.035*sig((t-.54)/.22)),e};
+  const taper=sig(t/.22)*sig((1-t)/.28),ramp=sig(t/max(.005,p.chineRun/100));
+  return {y:R*r,z,h:H*r*(1-.11*Math.sin(PI*clamp(t/.38,0,1))+.035*sig((t-.54)/.22)),e,
+   chined:p.bodyStyle===1,c:p.chineZ,eU:2/(2+(p.crownFull-2)*taper),eL:2/(2+(p.keelFull-2)*taper),
+   tU:Math.tan(p.upFlare*rad*ramp),tL:Math.tan(p.lowFlare*rad*ramp)};
  }
  function hull(x,a,s=1){
-  const {y,z,h,e}=section(x);return [x,s*y*spow(sin(a),e),z+h*spow(cos(a),e)];
+  const S=section(x),{y,z,h,e}=S;
+  if(!S.chined)return [x,s*y*spow(sin(a),e),z+h*spow(cos(a),e)];
+  // Chined section: two superellipse lobes meet at the side chine (a = 90°).
+  // Each lobe is pinched near the chine by w(u) = u(1-u), u = height from
+  // the chine over lobe height. w'(0) = 1 tilts the sidewall by the flare
+  // angle; w(1) = 0 keeps the crown and keel width.
+  const up=cos(a)>=0,zc=z+S.c*h,lobe=up?h*(1-S.c):h*(1+S.c),ex=up?S.eU:S.eL,k=min(3,(up?S.tU:S.tL)*lobe/y);
+  const yy=y*spow(sin(a),ex),dz=lobe*abs(cos(a))**ex,u=dz/lobe;
+  return [x,s*yy*(1-k*u*(1-u)),up?zc+dz:zc-dz];
  }
  const chordNodes=[0,.046,.145,.29,.47,.65,.81,.935,1],wingStart=9,tailStart=21;
  const xs=[0,.005,.014,.032,.062,.107,.17,.23,.28].map(x=>L*x)
@@ -549,6 +580,11 @@ function outer(m){
   return hull(xx,angle,i>N/2?-1:1);
  })));
  const at=(i,j)=>grid[i][wrap(j,N)];
+ if(p.bodyStyle===1)for(const j of [N/4,3*N/4]){
+  // Chine lines run from the nose ring to the wing apex and from the wing
+  // trailing-edge trace to the outlet. The wing cut-out interrupts them.
+  c.creases.push(seq(wingStart+1,i=>at(i,j)),seq(xs.length-wingStart-8,i=>at(wingStart+8+i,j)));
+ }
  for(let i=0;i<xs.length-1;i++)for(let j=0;j<N;j++){
   let a=min(j+.5,N-j-.5);
   if((i>=wingStart&&i<wingStart+8&&a>5&&a<7)||(i>=tailStart&&i<tailStart+8&&a>2&&a<4)||(i>=14&&i<20&&a<2))continue;
@@ -965,7 +1001,16 @@ function layout(m){
  };
  const minimum=(arr,fn)=>min(...arr.map(fn));
  const bodyClear=([x,y,z])=>{
-  let h=section(x);return (1-((abs(y)/h.y)**(2/h.e)+(abs(z-h.z)/h.h)**(2/h.e))**(h.e/2))*min(h.h,h.y);
+  let h=section(x);
+  if(h.chined){
+   const ring=seq(72,j=>m.hull(x,j*PI/36)).map(q=>[q[1],q[2]]);let d=Infinity,inside=false;
+   for(let j=0;j<72;j++){
+    const [ay,az]=ring[j],[by,bz]=ring[(j+1)%72],dy=by-ay,dz=bz-az,t=clamp(((y-ay)*dy+(z-az)*dz)/(dy*dy+dz*dz||1),0,1);
+    d=min(d,hypot(y-ay-t*dy,z-az-t*dz));
+    if((az>z)!==(bz>z)&&y<ay+(z-az)*dy/dz)inside=!inside;
+   }
+   return inside?d:-d;
+  }return (1-((abs(y)/h.y)**(2/h.e)+(abs(z-h.z)/h.h)**(2/h.e))**(h.e/2))*min(h.h,h.y);
  };
  const corners=b=>seq(8,i=>b.lo.map((a,j)=>i&(1<<j)?b.hi[j]:a));
  check('Rack to wheel wells',minimum(gear,g=>axis(rack,g.well)),'Signed separation of axis-aligned bounding boxes.');
